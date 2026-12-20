@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketHub — Jumia-Style Online Store</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <a href="#" class="logo">MARKET<span>HUB</span></a>
+      <form class="search-bar" id="searchForm">
+        <input type="search" id="searchInput" placeholder="Search phones, fashion, home..." aria-label="Search products" />
+        <button type="submit">SEARCH</button>
+      </form>
+      <button type="button" class="cart-btn" id="openCartBtn">
+        Cart <span class="cart-badge" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Flash Sales &amp; Everyday Deals</h1>
+        <p>Phones, electronics, sneakers, and kitchen essentials in one storefront.</p>
+      </div>
+    </section>
+
+    <nav class="categories" id="categoryBar" aria-label="Categories">
+      <button type="button" class="cat-btn active" data-category="All">All</button>
+      <button type="button" class="cat-btn" data-category="Phones">Phones</button>
+      <button type="button" class="cat-btn" data-category="Electronics">Electronics</button>
+      <button type="button" class="cat-btn" data-category="Fashion">Fashion</button>
+      <button type="button" class="cat-btn" data-category="Home">Home &amp; Kitchen</button>
+    </nav>
+
+    <div class="section-header">
+      <span>Flash Sales</span>
+      <span>Live Now</span>
+    </div>
+    <section class="products" id="productGrid" aria-live="polite"></section>
+  </main>
+
+  <aside class="modal-overlay" id="cartModal" aria-label="Shopping cart">
+    <div class="cart-drawer">
+      <div>
+        <div class="cart-header">
+          <h2>Your Cart</h2>
+          <button type="button" class="remove-btn" id="closeCartBtn">Close</button>
+        </div>
+        <div class="status-msg" id="statusMsg"></div>
+        <div class="cart-items" id="cartItems"></div>
+      </div>
+      <div class="cart-footer">
+        <div class="total-row">
+          <span>Total</span>
+          <span id="cartTotal">KSh 0</span>
+        </div>
+        <button type="button" class="btn" id="checkoutBtn">CHECKOUT NOW</button>
+      </div>
+    </div>
+  </aside>
+
+  <footer>
+    &copy; 2026 MarketHub — GitHub Pages Storefront Template
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
