@@ -1,85 +1,162 @@
-const STORAGE_KEY = "markethub_cart_v1";
+const CART_KEY = "markethub_cart_v1";
+const RECEIPTS_KEY = "markethub_receipts_v1";
+const PAGE_SIZE = 24;
+const CATALOG_SIZE = 500;
 
-const products = [
-  { id: 1, name: "Smartphone X12 128GB", category: "Phones", price: 14500, oldPrice: 18999, discount: "-24%", img: "https://placehold.co/300x200?text=Smartphone+X12" },
-  { id: 2, name: "Wireless ANC Earbuds", category: "Electronics", price: 1200, oldPrice: 2000, discount: "-40%", img: "https://placehold.co/300x200?text=ANC+Earbuds" },
-  { id: 3, name: "Fitness Smart Watch", category: "Electronics", price: 2499, oldPrice: 3500, discount: "-29%", img: "https://placehold.co/300x200?text=Smart+Watch" },
-  { id: 4, name: "Everyday Running Sneakers", category: "Fashion", price: 1850, oldPrice: 2800, discount: "-34%", img: "https://placehold.co/300x200?text=Sneakers" },
-  { id: 5, name: "Stainless Kettle 2.0L", category: "Home", price: 1150, oldPrice: 1650, discount: "-30%", img: "https://placehold.co/300x200?text=Kettle" },
-  { id: 6, name: "Android Tablet 10-inch", category: "Phones", price: 11999, oldPrice: 15500, discount: "-23%", img: "https://placehold.co/300x200?text=Tablet" },
-  { id: 7, name: "Non-Stick Cookware Set", category: "Home", price: 2200, oldPrice: 3100, discount: "-29%", img: "https://placehold.co/300x200?text=Cookware" },
-  { id: 8, name: "Heavyweight Hoodie", category: "Fashion", price: 1400, oldPrice: 2100, discount: "-33%", img: "https://placehold.co/300x200?text=Hoodie" }
+const CATALOG_TEMPLATES = [
+  { prefix: "Smartphone", category: "Phones", basePrice: 12500, imgText: "Phone" },
+  { prefix: "Android Tablet", category: "Phones", basePrice: 14900, imgText: "Tablet" },
+  { prefix: "Wireless Earbuds", category: "Electronics", basePrice: 1400, imgText: "Earbuds" },
+  { prefix: "Smart Watch", category: "Electronics", basePrice: 2600, imgText: "Watch" },
+  { prefix: "Running Sneakers", category: "Fashion", basePrice: 1950, imgText: "Sneakers" },
+  { prefix: "Cotton Hoodie", category: "Fashion", basePrice: 1500, imgText: "Hoodie" },
+  { prefix: "Electric Kettle", category: "Home", basePrice: 1350, imgText: "Kettle" },
+  { prefix: "Cookware Set", category: "Home", basePrice: 2800, imgText: "Cookware" }
 ];
 
+function buildCatalog(count = CATALOG_SIZE) {
+  return Array.from({ length: count }, (_, index) => {
+    const id = index + 1;
+    const tpl = CATALOG_TEMPLATES[index % CATALOG_TEMPLATES.length];
+    const variant = Math.floor(index / CATALOG_TEMPLATES.length) + 1;
+    const price = tpl.basePrice + ((id * 137) % 6500);
+    const discountPct = 15 + (id % 31);
+    const oldPrice = Math.round(price / (1 - discountPct / 100));
+
+    return {
+      id,
+      name: `${tpl.prefix} Pro #${id} (v${variant})`,
+      category: tpl.category,
+      price,
+      oldPrice,
+      discount: `-${discountPct}%`,
+      img: `https://placehold.co/400x260?text=${encodeURIComponent(`${tpl.imgText}+${id}`)}`
+    };
+  });
+}
+
+const products = buildCatalog(CATALOG_SIZE);
+
 let activeCategory = "All";
-let cart = loadCart();
+let sortMode = "featured";
+let visibleCount = PAGE_SIZE;
+let cart = loadJsonArray(CART_KEY);
+let receipts = loadJsonArray(RECEIPTS_KEY);
 let pendingOrder = null;
 
-function loadCart() {
+function loadJsonArray(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
+    const parsed = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
 }
 
 function saveCart() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(cart));
+  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+}
+
+function saveReceipts() {
+  localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts));
 }
 
 function formatKsh(amount) {
   return `KSh ${Number(amount).toLocaleString()}`;
 }
 
-// Accepts 07XXXXXXXX, 01XXXXXXXX, +2547XXXXXXXX, or 2547XXXXXXXX -> 254XXXXXXXXX
 function normalizeKenyanPhone(rawValue) {
   const digits = String(rawValue || "").replace(/\D/g, "");
-  if (/^0[17]\d{8}$/.test(digits)) {
-    return `254${digits.slice(1)}`;
-  }
-  if (/^254[17]\d{8}$/.test(digits)) {
-    return digits;
-  }
+  if (/^0[17]\d{8}$/.test(digits)) return `254${digits.slice(1)}`;
+  if (/^254[17]\d{8}$/.test(digits)) return digits;
   return null;
 }
 
-function setCategory(category, btn) {
-  activeCategory = category;
-  document.querySelectorAll(".cat-btn").forEach((el) => el.classList.remove("active"));
-  btn.classList.add("active");
-  renderProducts();
-}
-
-function renderProducts() {
+function getFilteredSortedProducts() {
   const query = document.getElementById("searchInput").value.trim().toLowerCase();
-  const grid = document.getElementById("productGrid");
 
   const filtered = products.filter((p) => {
     const matchesCat = activeCategory === "All" || p.category === activeCategory;
-    const matchesSearch = !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+    const matchesSearch =
+      !query ||
+      p.name.toLowerCase().includes(query) ||
+      p.category.toLowerCase().includes(query);
     return matchesCat && matchesSearch;
   });
+
+  if (sortMode === "price-asc") {
+    return [...filtered].sort((a, b) => a.price - b.price);
+  }
+  if (sortMode === "price-desc") {
+    return [...filtered].sort((a, b) => b.price - a.price);
+  }
+  return filtered;
+}
+
+function renderProducts(resetLimit = false) {
+  if (resetLimit) visibleCount = PAGE_SIZE;
+
+  const grid = document.getElementById("productGrid");
+  const countEl = document.getElementById("catalogCount");
+  const filtered = getFilteredSortedProducts();
+
+  countEl.textContent = `${filtered.length} Items`;
 
   if (!filtered.length) {
     grid.innerHTML = "<p>No matching products found.</p>";
     return;
   }
 
-  grid.innerHTML = filtered.map((p) => `
-    <article class="card">
-      <span class="discount">${p.discount}</span>
-      <div>
-        <img src="${p.img}" alt="${p.name}" loading="lazy" />
-        <h3>${p.name}</h3>
-      </div>
-      <div>
-        <div class="price">${formatKsh(p.price)}</div>
-        <div class="old-price">${formatKsh(p.oldPrice)}</div>
-        <button type="button" class="btn" data-add-id="${p.id}">ADD TO CART</button>
-      </div>
-    </article>
-  `).join("");
+  const slice = filtered.slice(0, visibleCount);
+  const cardsHtml = slice
+    .map(
+      (p) => `
+      <article class="card">
+        <span class="discount">${p.discount}</span>
+        <div class="card-trigger" data-view-id="${p.id}">
+          <img src="${p.img}" alt="${p.name}" loading="lazy" />
+          <h3>${p.name}</h3>
+        </div>
+        <div>
+          <div class="price">${formatKsh(p.price)}</div>
+          <div class="old-price">${formatKsh(p.oldPrice)}</div>
+          <button type="button" class="btn" data-add-id="${p.id}">ADD TO CART</button>
+        </div>
+      </article>
+    `
+    )
+    .join("");
+
+  const remaining = filtered.length - slice.length;
+  const loadMoreHtml =
+    remaining > 0
+      ? `<div class="load-more-wrap">
+           <button type="button" class="btn load-more-btn" id="loadMoreBtn">
+             Load More (${remaining} left of ${filtered.length})
+           </button>
+         </div>`
+      : "";
+
+  grid.innerHTML = cardsHtml + loadMoreHtml;
+}
+
+function openProductModal(productId) {
+  const product = products.find((p) => p.id === productId);
+  if (!product) return;
+
+  document.getElementById("modalTitle").textContent = product.name;
+  document.getElementById("productModalBody").innerHTML = `
+    <img src="${product.img}" alt="${product.name}" />
+    <div class="modal-meta">Category: <strong>${product.category}</strong> &bull; Discount: <strong>${product.discount}</strong></div>
+    <div class="price">${formatKsh(product.price)}</div>
+    <div class="old-price">${formatKsh(product.oldPrice)}</div>
+    <button type="button" class="btn" data-add-id="${product.id}">ADD TO CART</button>
+  `;
+  document.getElementById("productModal").classList.add("open");
+}
+
+function closeProductModal() {
+  document.getElementById("productModal").classList.remove("open");
 }
 
 function addToCart(productId) {
@@ -113,6 +190,26 @@ function removeItem(productId) {
   updateCart();
 }
 
+function renderReceipts() {
+  document.getElementById("receiptCount").textContent = String(receipts.length);
+  const list = document.getElementById("receiptsList");
+  if (!receipts.length) {
+    list.innerHTML = "<div class='receipt-row'>No completed demo receipts yet.</div>";
+    return;
+  }
+  list.innerHTML = receipts
+    .slice(0, 10)
+    .map(
+      (r) => `
+      <div class="receipt-row">
+        <strong>${r.receiptRef}</strong> &bull; ${formatKsh(r.total)}<br />
+        <span>+${r.phone} &bull; ${r.date}</span>
+      </div>
+    `
+    )
+    .join("");
+}
+
 function updateCart() {
   const count = cart.reduce((sum, item) => sum + item.qty, 0);
   const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -122,24 +219,29 @@ function updateCart() {
 
   const container = document.getElementById("cartItems");
   if (!cart.length) {
-    container.innerHTML = "<p style='color:#6e6e73;margin-top:14px;'>Your cart is empty.</p>";
-    return;
+    container.innerHTML = "<p class='empty-msg'>Your cart is empty.</p>";
+  } else {
+    container.innerHTML = cart
+      .map(
+        (item) => `
+        <div class="cart-item">
+          <div>
+            <strong>${item.name}</strong><br />
+            <span>${formatKsh(item.price * item.qty)}</span>
+            <div class="qty-controls">
+              <button type="button" class="qty-btn" data-qty-id="${item.id}" data-delta="-1">-</button>
+              <span>${item.qty}</span>
+              <button type="button" class="qty-btn" data-qty-id="${item.id}" data-delta="1">+</button>
+            </div>
+          </div>
+          <button type="button" class="remove-btn" data-remove-id="${item.id}">Remove</button>
+        </div>
+      `
+      )
+      .join("");
   }
 
-  container.innerHTML = cart.map((item) => `
-    <div class="cart-item">
-      <div>
-        <strong>${item.name}</strong><br />
-        <span>${formatKsh(item.price * item.qty)}</span>
-        <div class="qty-controls">
-          <button type="button" class="qty-btn" data-qty-id="${item.id}" data-delta="-1">-</button>
-          <span>${item.qty}</span>
-          <button type="button" class="qty-btn" data-qty-id="${item.id}" data-delta="1">+</button>
-        </div>
-      </div>
-      <button type="button" class="remove-btn" data-remove-id="${item.id}">Remove</button>
-    </div>
-  `).join("");
+  renderReceipts();
 }
 
 function showStatus(message, type = "success") {
@@ -193,6 +295,14 @@ function startMpesaSimulation(event) {
 function confirmMpesaPayment() {
   if (!pendingOrder) return;
   const { phone, total, receiptRef } = pendingOrder;
+  receipts.unshift({
+    receiptRef,
+    phone,
+    total,
+    date: new Date().toLocaleString()
+  });
+  saveReceipts();
+
   cart = [];
   saveCart();
   updateCart();
@@ -203,11 +313,17 @@ function confirmMpesaPayment() {
 
 document.getElementById("searchForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  renderProducts();
+  renderProducts(true);
 });
-document.getElementById("searchInput").addEventListener("input", renderProducts);
+document.getElementById("searchInput").addEventListener("input", () => renderProducts(true));
+document.getElementById("sortSelect").addEventListener("change", (e) => {
+  sortMode = e.target.value;
+  renderProducts(true);
+});
+
 document.getElementById("openCartBtn").addEventListener("click", () => toggleCart(true));
 document.getElementById("closeCartBtn").addEventListener("click", () => toggleCart(false));
+document.getElementById("closeProductModalBtn").addEventListener("click", closeProductModal);
 document.getElementById("checkoutForm").addEventListener("submit", startMpesaSimulation);
 
 document.getElementById("confirmPinBtn").addEventListener("click", confirmMpesaPayment);
@@ -218,12 +334,37 @@ document.getElementById("cancelPromptBtn").addEventListener("click", () => {
 
 document.getElementById("categoryBar").addEventListener("click", (e) => {
   const btn = e.target.closest(".cat-btn");
-  if (btn) setCategory(btn.dataset.category, btn);
+  if (!btn) return;
+  activeCategory = btn.dataset.category;
+  document.querySelectorAll(".cat-btn").forEach((el) => el.classList.remove("active"));
+  btn.classList.add("active");
+  renderProducts(true);
 });
 
 document.getElementById("productGrid").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-add-id]");
-  if (btn) addToCart(Number(btn.dataset.addId));
+  const loadMoreBtn = e.target.closest("#loadMoreBtn");
+  if (loadMoreBtn) {
+    visibleCount += PAGE_SIZE;
+    renderProducts(false);
+    return;
+  }
+  const addBtn = e.target.closest("[data-add-id]");
+  if (addBtn) {
+    addToCart(Number(addBtn.dataset.addId));
+    return;
+  }
+  const viewTrigger = e.target.closest("[data-view-id]");
+  if (viewTrigger) openProductModal(Number(viewTrigger.dataset.viewId));
+});
+
+document.getElementById("productModal").addEventListener("click", (e) => {
+  const addBtn = e.target.closest("[data-add-id]");
+  if (addBtn) {
+    addToCart(Number(addBtn.dataset.addId));
+    closeProductModal();
+    return;
+  }
+  if (e.target.id === "productModal") closeProductModal();
 });
 
 document.getElementById("cartItems").addEventListener("click", (e) => {
