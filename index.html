@@ -50,16 +50,41 @@
           <h2>Your Cart</h2>
           <button type="button" class="remove-btn" id="closeCartBtn">Close</button>
         </div>
-        <div class="status-msg" id="statusMsg"></div>
+        <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
         <div class="cart-items" id="cartItems"></div>
       </div>
-      <div class="cart-footer">
+
+      <form class="cart-footer" id="checkoutForm">
         <div class="total-row">
           <span>Total</span>
           <span id="cartTotal">KSh 0</span>
         </div>
-        <button type="button" class="btn" id="checkoutBtn">CHECKOUT NOW</button>
-      </div>
+
+        <label for="mpesaPhone" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">
+          M-Pesa Phone Number
+        </label>
+        <input
+          type="tel"
+          id="mpesaPhone"
+          name="mpesaPhone"
+          placeholder="0712345678 or 254712345678"
+          inputmode="tel"
+          autocomplete="tel"
+          required
+          style="width:100%;padding:10px 12px;border:1px solid #c7c7cd;border-radius:4px;margin-bottom:10px;font-size:14px;"
+        />
+
+        <button type="submit" class="btn" id="checkoutBtn">PAY WITH M-PESA</button>
+
+        <div id="mpesaPrompt" style="display:none;margin-top:12px;padding:12px;border:1px solid #137333;background:#f4fbf6;border-radius:6px;font-size:13px;">
+          <div style="font-weight:800;color:#137333;margin-bottom:4px;">M-Pesa STK Push Simulation</div>
+          <p id="mpesaPromptText" style="margin-bottom:8px;"></p>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" id="confirmPinBtn" style="background:#137333;">Simulate PIN Approved</button>
+            <button type="button" class="qty-btn" id="cancelPromptBtn" style="width:auto;padding:0 10px;">Cancel</button>
+          </div>
+        </div>
+      </form>
     </div>
   </aside>
 
