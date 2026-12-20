@@ -11,7 +11,12 @@
     <div class="nav">
       <a href="#" class="logo">MARKET<span>HUB</span></a>
       <form class="search-bar" id="searchForm">
-        <input type="search" id="searchInput" placeholder="Search phones, fashion, home..." aria-label="Search products" />
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Search phones, fashion, home..."
+          aria-label="Search products"
+        />
         <button type="submit">SEARCH</button>
       </form>
       <button type="button" class="cart-btn" id="openCartBtn">
@@ -28,21 +33,41 @@
       </div>
     </section>
 
-    <nav class="categories" id="categoryBar" aria-label="Categories">
-      <button type="button" class="cat-btn active" data-category="All">All</button>
-      <button type="button" class="cat-btn" data-category="Phones">Phones</button>
-      <button type="button" class="cat-btn" data-category="Electronics">Electronics</button>
-      <button type="button" class="cat-btn" data-category="Fashion">Fashion</button>
-      <button type="button" class="cat-btn" data-category="Home">Home &amp; Kitchen</button>
-    </nav>
+    <div class="toolbar">
+      <nav class="categories" id="categoryBar" aria-label="Categories">
+        <button type="button" class="cat-btn active" data-category="All">All</button>
+        <button type="button" class="cat-btn" data-category="Phones">Phones</button>
+        <button type="button" class="cat-btn" data-category="Electronics">Electronics</button>
+        <button type="button" class="cat-btn" data-category="Fashion">Fashion</button>
+        <button type="button" class="cat-btn" data-category="Home">Home &amp; Kitchen</button>
+      </nav>
+
+      <select id="sortSelect" class="sort-select" aria-label="Sort products">
+        <option value="featured">Sort: Featured</option>
+        <option value="price-asc">Price: Low to High</option>
+        <option value="price-desc">Price: High to Low</option>
+      </select>
+    </div>
 
     <div class="section-header">
       <span>Flash Sales</span>
-      <span>Live Now</span>
+      <span id="catalogCount">500 Items</span>
     </div>
     <section class="products" id="productGrid" aria-live="polite"></section>
   </main>
 
+  <!-- Quick-View Modal -->
+  <div class="center-modal-overlay" id="productModal" aria-hidden="true">
+    <div class="product-modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-top">
+        <h2 id="modalTitle">Product Details</h2>
+        <button type="button" class="remove-btn" id="closeProductModalBtn">Close</button>
+      </div>
+      <div class="modal-body" id="productModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Cart & M-Pesa Drawer -->
   <aside class="modal-overlay" id="cartModal" aria-label="Shopping cart">
     <div class="cart-drawer">
       <div>
@@ -52,6 +77,11 @@
         </div>
         <div class="status-msg" id="statusMsg" role="status" aria-live="polite"></div>
         <div class="cart-items" id="cartItems"></div>
+
+        <details class="receipts-box" id="receiptsBox">
+          <summary>Order Receipts (<span id="receiptCount">0</span>)</summary>
+          <div id="receiptsList" class="receipts-list"></div>
+        </details>
       </div>
 
       <form class="cart-footer" id="checkoutForm">
@@ -60,28 +90,26 @@
           <span id="cartTotal">KSh 0</span>
         </div>
 
-        <label for="mpesaPhone" style="display:block;font-size:13px;font-weight:700;margin-bottom:6px;">
-          M-Pesa Phone Number
-        </label>
+        <label for="mpesaPhone" class="field-label">M-Pesa Phone Number</label>
         <input
           type="tel"
           id="mpesaPhone"
           name="mpesaPhone"
+          class="field-input"
           placeholder="0712345678 or 254712345678"
           inputmode="tel"
           autocomplete="tel"
           required
-          style="width:100%;padding:10px 12px;border:1px solid #c7c7cd;border-radius:4px;margin-bottom:10px;font-size:14px;"
         />
 
         <button type="submit" class="btn" id="checkoutBtn">PAY WITH M-PESA</button>
 
-        <div id="mpesaPrompt" style="display:none;margin-top:12px;padding:12px;border:1px solid #137333;background:#f4fbf6;border-radius:6px;font-size:13px;">
-          <div style="font-weight:800;color:#137333;margin-bottom:4px;">M-Pesa STK Push Simulation</div>
-          <p id="mpesaPromptText" style="margin-bottom:8px;"></p>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn" id="confirmPinBtn" style="background:#137333;">Simulate PIN Approved</button>
-            <button type="button" class="qty-btn" id="cancelPromptBtn" style="width:auto;padding:0 10px;">Cancel</button>
+        <div class="mpesa-prompt" id="mpesaPrompt">
+          <div class="mpesa-title">M-Pesa STK Push Simulation</div>
+          <p id="mpesaPromptText"></p>
+          <div class="mpesa-actions">
+            <button type="button" class="btn btn-success" id="confirmPinBtn">Simulate PIN Approved</button>
+            <button type="button" class="qty-btn btn-cancel" id="cancelPromptBtn">Cancel</button>
           </div>
         </div>
       </form>
