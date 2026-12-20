@@ -13,6 +13,7 @@ const products = [
 
 let activeCategory = "All";
 let cart = loadCart();
+let pendingOrder = null;
 
 function loadCart() {
   try {
@@ -29,6 +30,18 @@ function saveCart() {
 
 function formatKsh(amount) {
   return `KSh ${Number(amount).toLocaleString()}`;
+}
+
+// Accepts 07XXXXXXXX, 01XXXXXXXX, +2547XXXXXXXX, or 2547XXXXXXXX -> 254XXXXXXXXX
+function normalizeKenyanPhone(rawValue) {
+  const digits = String(rawValue || "").replace(/\D/g, "");
+  if (/^0[17]\d{8}$/.test(digits)) {
+    return `254${digits.slice(1)}`;
+  }
+  if (/^254[17]\d{8}$/.test(digits)) {
+    return digits;
+  }
+  return null;
 }
 
 function setCategory(category, btn) {
@@ -80,7 +93,7 @@ function addToCart(productId) {
   }
   saveCart();
   updateCart();
-  showStatus(`Added ${product.name} to cart.`);
+  showStatus(`Added ${product.name} to cart.`, "success");
 }
 
 function changeQty(productId, delta) {
@@ -129,26 +142,63 @@ function updateCart() {
   `).join("");
 }
 
-function showStatus(message) {
+function showStatus(message, type = "success") {
   const box = document.getElementById("statusMsg");
   box.textContent = message;
   box.style.display = "block";
+  if (type === "error") {
+    box.style.color = "#b3261e";
+    box.style.background = "#fce8e6";
+  } else {
+    box.style.color = "#137333";
+    box.style.background = "#e6f4ea";
+  }
+}
+
+function hideMpesaPrompt() {
+  pendingOrder = null;
+  document.getElementById("mpesaPrompt").style.display = "none";
 }
 
 function toggleCart(open) {
   document.getElementById("cartModal").classList.toggle("open", open);
 }
 
-function checkout() {
+function startMpesaSimulation(event) {
+  event.preventDefault();
+
   if (!cart.length) {
-    showStatus("Add at least one item before checking out.");
+    showStatus("Add at least one item before checking out.", "error");
     return;
   }
+
+  const phoneInput = document.getElementById("mpesaPhone");
+  const normalizedPhone = normalizeKenyanPhone(phoneInput.value);
+  if (!normalizedPhone) {
+    showStatus("Enter a valid Kenyan number (07..., 01..., or 254...).", "error");
+    phoneInput.focus();
+    return;
+  }
+
   const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const receiptRef = `MH${Date.now().toString().slice(-6)}`;
+  pendingOrder = { phone: normalizedPhone, total, receiptRef };
+
+  document.getElementById("mpesaPromptText").textContent =
+    `Prompt sent to +${normalizedPhone} for ${formatKsh(total)} (Ref: ${receiptRef}). Enter your M-Pesa PIN on your phone.`;
+  document.getElementById("mpesaPrompt").style.display = "block";
+  showStatus(`Waiting for M-Pesa PIN approval on +${normalizedPhone}...`, "success");
+}
+
+function confirmMpesaPayment() {
+  if (!pendingOrder) return;
+  const { phone, total, receiptRef } = pendingOrder;
   cart = [];
   saveCart();
   updateCart();
-  showStatus(`Demo order confirmed for ${formatKsh(total)}.`);
+  hideMpesaPrompt();
+  document.getElementById("mpesaPhone").value = "";
+  showStatus(`Demo payment confirmed: ${formatKsh(total)} from +${phone} (Receipt ${receiptRef}).`, "success");
 }
 
 document.getElementById("searchForm").addEventListener("submit", (e) => {
@@ -158,7 +208,13 @@ document.getElementById("searchForm").addEventListener("submit", (e) => {
 document.getElementById("searchInput").addEventListener("input", renderProducts);
 document.getElementById("openCartBtn").addEventListener("click", () => toggleCart(true));
 document.getElementById("closeCartBtn").addEventListener("click", () => toggleCart(false));
-document.getElementById("checkoutBtn").addEventListener("click", checkout);
+document.getElementById("checkoutForm").addEventListener("submit", startMpesaSimulation);
+
+document.getElementById("confirmPinBtn").addEventListener("click", confirmMpesaPayment);
+document.getElementById("cancelPromptBtn").addEventListener("click", () => {
+  hideMpesaPrompt();
+  showStatus("M-Pesa prompt cancelled.", "error");
+});
 
 document.getElementById("categoryBar").addEventListener("click", (e) => {
   const btn = e.target.closest(".cat-btn");
